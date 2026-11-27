@@ -10,7 +10,7 @@
     <meta name="apple-mobile-web-app-title" content="KSINDO Merchant">
     <!-- Separate Manifest so both Customer & Merchant Apps install independently -->
     <link rel="manifest" href="merchant-manifest.json">
-    <link rel="apple-touch-icon" href="https://poddar977.github.io/jaynagarbazar/logo.png">
+    <link rel="apple-touch-icon" href="logo.jpeg">
     <title>KSINDO Merchant & Store Partner App</title>
 
     <!-- Firebase Compat SDKs + Messaging + External Config File -->
@@ -198,7 +198,7 @@
             border:1.5px dashed #ea580c; border-radius:12px;
         }
         .variant-row {
-            display:grid; grid-template-columns:1.2fr 1fr 1fr 0.9fr auto;
+            display:grid; grid-template-columns:1fr 1.4fr 0.9fr 0.9fr 0.8fr auto;
             gap:6px; align-items:center; margin-bottom:8px; background:white;
             padding:7px; border-radius:8px; border:1px solid #fed7aa;
         }
@@ -572,6 +572,31 @@
                         <div id="variantsContainer"></div>
                     </div>
 
+                    
+                    <!-- PRODUCT BUY USER LIMIT SETTINGS -->
+                    <div style="margin-top:14px; padding:14px; background:#eff6ff; border:1.5px dashed #0284c7; border-radius:12px;">
+                        <strong style="font-size:13px; color:#0369a1; display:block; margin-bottom:4px;">🛡️ Product Buy User Limit (Optional — Khali chhodne par unlimited buy)</strong>
+                        <p style="font-size:11px; color:#475569; margin-bottom:10px;">Jaise: Oil ek din me user sirf 1 quantity buy kar sake, aur agle din (1 day baad) dubara buy kare.</p>
+                        <div style="display:grid; grid-template-columns:repeat(auto-fit, minmax(150px, 1fr)); gap:10px;">
+                            <div>
+                                <label style="font-size:11px; font-weight:700; display:block; margin-bottom:3px;">1. Max Buy Qty Per User</label>
+                                <input type="number" id="prodBuyMaxQty" min="0" placeholder="e.g. 1 (0 = Unlimited)">
+                            </div>
+                            <div>
+                                <label style="font-size:11px; font-weight:700; display:block; margin-bottom:3px;">2. Next Buy After (Days)</label>
+                                <input type="number" id="prodNextBuyDays" min="0" placeholder="e.g. 1 (Agle din)">
+                            </div>
+                            <div>
+                                <label style="font-size:11px; font-weight:700; display:block; margin-bottom:3px;">3A. Buy Start Time</label>
+                                <input type="time" id="prodBuyStartTime">
+                            </div>
+                            <div>
+                                <label style="font-size:11px; font-weight:700; display:block; margin-bottom:3px;">3B. Buy End Time</label>
+                                <input type="time" id="prodBuyEndTime">
+                            </div>
+                        </div>
+                    </div>
+
                     <div class="form-grid" style="margin-top:12px;">
                         <div class="form-group">
                             <label>Stock Status</label>
@@ -783,8 +808,8 @@
                 if (merchantSwRegistration) {
                     merchantSwRegistration.showNotification(title, {
                         body: bodyText,
-                        icon: 'https://poddar977.github.io/jaynagarbazar/logo.png',
-                        badge: 'https://poddar977.github.io/jaynagarbazar/logo.png',
+                        icon: 'logo.jpeg',
+                        badge: 'logo.jpeg',
                         vibrate: [500, 200, 500, 200, 800],
                         requireInteraction: true,
                         renotify: true,
@@ -793,7 +818,7 @@
                 } else {
                     new Notification(title, {
                         body: bodyText,
-                        icon: 'https://poddar977.github.io/jaynagarbazar/logo.png'
+                        icon: 'logo.jpeg'
                     });
                 }
             }
@@ -1115,6 +1140,40 @@
                     allShopsMap[d.id] = { id: d.id, ...d.data() };
                 });
                 listenToIsolatedOrders();
+            });
+
+            
+            // Sync Admin Dynamic Parent-Child Categories into Merchant Portal
+            db.collection("categories").onSnapshot(snap => {
+                const allCats = [];
+                snap.forEach(d => allCats.push({ id: d.id, ...d.data() }));
+                const parents = allCats.filter(c => !c.parentId && c.isActive !== false);
+                const children = allCats.filter(c => Boolean(c.parentId) && c.isActive !== false);
+
+                const catGroup = document.querySelector('#merchantProductForm .cat-checkbox-group');
+                const subSelect = document.getElementById('prodSubCategory');
+
+                if (catGroup) {
+                    parents.forEach(p => {
+                        if (!catGroup.querySelector(`input[value="${p.slug}"]`)) {
+                            const lbl = document.createElement('label');
+                            lbl.innerHTML = `<input type="checkbox" name="productCats" value="${p.slug}"> ${p.icon || '📦'} ${p.name}`;
+                            catGroup.appendChild(lbl);
+                        }
+                    });
+                }
+                if (subSelect) {
+                    children.forEach(ch => {
+                        const pObj = parents.find(p => p.id === ch.parentId);
+                        const valKey = ch.name.toLowerCase();
+                        if (!subSelect.querySelector(`option[value="${valKey}"]`)) {
+                            const opt = document.createElement('option');
+                            opt.value = valKey;
+                            opt.textContent = `${pObj ? pObj.name : 'Category'}: ${ch.name}`;
+                            subSelect.appendChild(opt);
+                        }
+                    });
+                }
             });
 
             listenToMerchantProducts();
@@ -1667,12 +1726,13 @@
             }
         }
 
-        function addVariantRow(valName = '', valPrice = '', valOrigPrice = '', valDisc = '') {
+        function addVariantRow(valName = '', valPrice = '', valOrigPrice = '', valDisc = '', valCustomTitle = '') {
             const container = document.getElementById('variantsContainer');
             const row = document.createElement('div');
             row.className = 'variant-row';
             row.innerHTML = `
-                <input type="text" placeholder="Size (e.g. 1kg, XL, Full)" value="${valName}" class="v-name" required>
+                <input type="text" placeholder="Size (e.g. 1L, 5L, XL)" value="${valName}" class="v-name" required>
+                <input type="text" placeholder="Alag Product Title (Optional)" value="${valCustomTitle}" class="v-title">
                 <input type="number" placeholder="Price (₹)" value="${valPrice}" class="v-price" required>
                 <input type="number" placeholder="MRP (₹)" value="${valOrigPrice}" class="v-orig-price">
                 <input type="text" placeholder="Discount" value="${valDisc}" class="v-discount-pill" readonly style="background:#dcfce7; color:#15803d; font-weight:bold;">
@@ -1746,19 +1806,29 @@
             if (selectedCats.length === 0) return alert("Kam se kam ek Category select karein!");
 
             const vNames = document.querySelectorAll('#variantsContainer .v-name');
+            const vTitles = document.querySelectorAll('#variantsContainer .v-title');
             const vPrices = document.querySelectorAll('#variantsContainer .v-price');
             const vOrigPrices = document.querySelectorAll('#variantsContainer .v-orig-price');
             let variantsList = [];
 
             vNames.forEach((nEl, idx) => {
                 const vName = nEl.value.trim();
+                const vTitle = (vTitles[idx]?.value || '').trim() || (name + (vName && vName !== 'Default' ? ' - ' + vName : ''));
                 const vPrice = Number(vPrices[idx].value);
                 const vOrig = Number(vOrigPrices[idx].value) || '';
                 if (vName && !isNaN(vPrice) && vPrice > 0) {
                     let vDisc = (vOrig && vOrig > vPrice) ? Math.round(((vOrig - vPrice) / vOrig) * 100) + '% OFF' : '';
-                    variantsList.push({ size: vName, price: vPrice, originalPrice: vOrig, discount: vDisc });
+                    variantsList.push({ size: vName, title: vTitle, productName: vTitle, price: vPrice, originalPrice: vOrig, discount: vDisc });
                 }
             });
+
+            const maxBuyQty = Number(document.getElementById('prodBuyMaxQty')?.value || 0);
+            const nextBuyDays = Number(document.getElementById('prodNextBuyDays')?.value || 0);
+            const buyStartTime = (document.getElementById('prodBuyStartTime')?.value || '').trim();
+            const buyEndTime = (document.getElementById('prodBuyEndTime')?.value || '').trim();
+            const buyLimitConfig = (maxBuyQty > 0 || nextBuyDays > 0 || (buyStartTime && buyEndTime))
+                ? { enabled: true, maxQtyPerUser: maxBuyQty > 0 ? maxBuyQty : null, nextBuyDays: nextBuyDays > 0 ? nextBuyDays : 0, startTime: buyStartTime, endTime: buyEndTime }
+                : { enabled: false };
 
             if (variantsList.length === 0) return alert("Kam se kam 1 Size/Variant add karein!");
 
@@ -1783,7 +1853,9 @@
 
             try {
                 const productData = {
-                    name,
+                    name: variantsList[0].title || name,
+                    baseName: name,
+                    buyLimit: buyLimitConfig,
                     price: variantsList[0].price,
                     originalPrice: variantsList[0].originalPrice || '',
                     discount: variantsList[0].discount || '',
@@ -1859,10 +1931,16 @@
 
             const container = document.getElementById('variantsContainer');
             container.innerHTML = '';
+            const lim = p.buyLimit || {};
+            if (document.getElementById('prodBuyMaxQty')) document.getElementById('prodBuyMaxQty').value = lim.maxQtyPerUser || '';
+            if (document.getElementById('prodNextBuyDays')) document.getElementById('prodNextBuyDays').value = lim.nextBuyDays || '';
+            if (document.getElementById('prodBuyStartTime')) document.getElementById('prodBuyStartTime').value = lim.startTime || '';
+            if (document.getElementById('prodBuyEndTime')) document.getElementById('prodBuyEndTime').value = lim.endTime || '';
+
             if (p.sizes && p.sizes.length > 0) {
-                p.sizes.forEach(v => addVariantRow(v.size, v.price, v.originalPrice, v.discount || ''));
+                p.sizes.forEach(v => addVariantRow(v.size, v.price, v.originalPrice, v.discount || '', v.title || v.productName || ''));
             } else {
-                addVariantRow(p.unit || 'Default', p.price, p.originalPrice || '', p.discount || '');
+                addVariantRow(p.unit || 'Default', p.price, p.originalPrice || '', p.discount || '', p.name || '');
             }
 
             document.getElementById('productFormHeader').innerText = '✏️ Edit Product: ' + p.name;
