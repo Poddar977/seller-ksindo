@@ -3,7 +3,7 @@
   "name": "KSINDO Merchant & Store Partner",
   "short_name": "KSINDO Merchant",
   "description": "KSINDO Merchant Order, Delivery & Catalog App",
-  "start_url": "./merchant.html",
+  "start_url": "./index.html",
   "scope": "./",
   "display": "standalone",
   "orientation": "portrait",
